@@ -53,13 +53,16 @@ katkısı aynı koşudaki 1. iterasyon koduyla eşleştirilerek ölçülür:
 
 ## 4. Eşit bütçe (Olausson vd., ICLR 2024)
 
-| | Ortalama üretim k̄ | V3 | filt@2 = filt@3 | pass@2 | pass@3 |
-|---|---|---|---|---|---|
-| Y | 2,56 | %36,7 | %38,7 | %36,5 | %37,9 |
-| P | 2,38 | %40,0 | %38,7 | %36,5 | %37,9 |
+| | Ortalama üretim k̄ | V3 | filt@2 | filt@3 | pass@2 | pass@3 | V3 − filt@3 (Wilcoxon p) |
+|---|---|---|---|---|---|---|---|
+| Y | 2,56 | %36,7 | %36,1 | %37,0 | %36,5 | %37,9 | −0,4 (0,752) |
+| P | 2,38 | %40,0 | %36,1 | %37,0 | %36,5 | %37,9 | +3,0 (0,166) |
 
-filt@k: aynı k örnekten açık testleri geçen ilkini teslim etmek (kâhinsiz rakip). Aynı üretim
-bütçesinde hat, açık testle süzmeden açıkça iyi değildir: Y altında, P biraz üstünde kalır.
+filt@k: k örnekten açık testleri geçen ilkini teslim etmek (kâhinsiz rakip), beş örneğin bütün
+sıralamaları üzerinden ortalanmış (2026-12-16 düzeltmesi; `docs/analysis.md`). Bildirideki değer
+(ilk k örnek, üretim sırası) filt@2 = filt@3 = %38,7 idi; ilk örnek beşinin en iyisi olduğundan
+pass@2'yi aşıyordu. Aynı üretim bütçesinde hat, açık testle süzmeden anlamlı biçimde iyi değildir:
+Y arada, P biraz üstte kalır.
 
 ## 5. Yargıç isabeti (Y)
 
@@ -180,9 +183,11 @@ Qwen yargıçlı B koşularında değildi.
 | D: Llama-3.1-8B + gpt-oss-120b | 13,2 | 30,0 | +16,8 (11,6…22,3) | 9,5e-8 | 23/1 | 95,7 | 4,04 | 0,19 $ (+0,02 $ taban) |
 
 - C zorluğa göre: kolay 87,0 → 97,5; orta 28,9 → 57,9; zor 7,5 → 19,4. Bütçe eğrisi (k = 1..5):
-  32,7 / 40,7 / 45,3 / 50,0 / 50,0; filt@3 38,7, pass@5 39,3. C, B'nin Y koşusuna göre 22'ye 2
+  32,7 / 40,7 / 45,3 / 50,0 / 50,0; filt@3 37,0 (bildiride ilk üç örnekle 38,7), pass@5 39,3;
+  V3 − filt@3 = +13,0 (Wilcoxon p < 0,001). C, B'nin Y koşusuna göre 22'ye 2
   (McNemar p = 3,6e-5).
-- D zorluğa göre: kolay 43,5 → 85,0; orta 5,8 → 26,3; zor 0,3 → 1,4. Taban pass@5 20,7, filt@4 18,7.
+- D zorluğa göre: kolay 43,5 → 85,0; orta 5,8 → 26,3; zor 0,3 → 1,4. Taban pass@5 20,7, filt@4 18,7 (sıralama ortalaması; ilk dört örnekle
+  de 18,7); V3 − filt@4 = +11,3 (p < 0,001).
 - Açık testleri geçen deneme / ret / retlerin gizli testte gerçekten hatalı olanı: C 157 / 73 / 55,
   D 73 / 27 / 22.
 

@@ -32,8 +32,10 @@ over the same generator's single-sample baseline (TÖ; 5 independent samples per
 
 - At most 5 generations per problem. The loop fixed problems the first attempt got wrong and broke
   at most one correct first attempt per run (5/0, 5/0, 27/1, 23/1).
-- Budget-matched baseline: submitting the first of two single samples that passes all public tests
-  (filt@2) gives 38.7% for DeepSeek-V3.
+- Budget-matched baseline: submitting the first of two single samples that passes all public tests,
+  averaged over every order of the five samples (filt@2), gives 36.1% for DeepSeek-V3 (filt@3 37.0%).
+  The ELECO 2026 paper took the first two samples in drawing order (38.7%); its first sample happens
+  to be the best of the five, so that value exceeds pass@2 (36.5%) (`docs/analysis.md`).
 - **Contamination.** DeepSeek-V3 (2024-12) and Qwen2.5-72B (2024-09) were released before the
   problems (LCB's post-cutoff protocol). gpt-oss-120b was released in 2025-08, after the problems,
   so memorisation cannot be ruled out for the two gpt-oss runs; they complement the main

@@ -484,7 +484,8 @@ sağlayıcılarla yapılır; aynı ağırlıklar yerelde/kiralık GPU'da çalı�
 - **Hat (V3):** en fazla 5 iterasyon, eğilim uzatması kapalı (`MAX_ITERATIONS=5`,
   `TREND_EXTENSION_ENABLED=false`); Y (`verdict`) ve P (`rubric`) tasarımları.
 - **Eşit bütçe karşılaştırmaları** (Olausson vd., ICLR 2024): aynı 5 örnekten (i) açık testlere
-  göre seçilen ilk kod (kâhinsiz, gerçekçi rakip), (ii) pass@k̄ (k̄ = hattın ortalama üretim
+  göre seçilen ilk kod (kâhinsiz, gerçekçi rakip; filt@k, örnek sıraları üzerinden ortalanır:
+  `sample_baseline.filt_at_k`), (ii) pass@k̄ (k̄ = hattın ortalama üretim
   sayısı; gizli testle seçtiği için üst sınır).
 - **Maliyet:** çözülen problem başına token ve $ (`outputs/api_usage.jsonl`).
 - **Kontroller:** yargıç modelinin tek başına pass@1'i; yargıç yönergelerinde kod parçası

@@ -116,7 +116,7 @@ project/
 │   ├── local_setup.sh         ← Local environment setup
 │   ├── cloud_setup.sh         ← Vast.ai cloud GPU setup
 │   └── export_release_logs.py ← public log archive release/…zip (strips LCB content; docs/memory-logging.md)
-├── tests/                     ← 21 test files + conftest.py (pytest -q: 301 passed, 1 skipped)
+├── tests/                     ← 21 test files + conftest.py (pytest -q: 302 passed, 1 skipped)
 ├── docs/                      ← see index below
 ├── judge_training/            ← future work: fine-tuned judge
 ├── release/ (git-ignored)     ← coderefiner-eleco2026-logs.zip (built by export_release_logs.py)

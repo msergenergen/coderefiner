@@ -510,11 +510,12 @@ Cost is summed from the ledger by run id; baseline and pipeline entries are told
 |---|---|
 | V0 pass@1 | mean over problems of c/n; bootstrap 95% CI over problems |
 | pass@k | unbiased estimator 1 − C(n−c, k)/C(n, k) (Chen et al. 2021); needs hidden tests to pick → upper bound |
-| filt@k | first of the first k samples that passes all public tests is submitted (else the k-th); no hidden-test access |
+| filt@k | of k samples, the first that passes all public tests is submitted (else the k-th); no hidden-test access. Averaged over every order of the n samples, exact closed form (`sample_baseline.filt_at_k`, 2026-12-16), like the unbiased pass@k, so filt@1 = pass@1 and filt@k ≤ pass@k |
+| filt_first@k | the first k samples in drawing order (filt@k of the ELECO 2026 paper); depends on that one order (DeepSeek-V3's sample 0 is its best of five: filt_first@2 38.7% > pass@2 36.5%), kept only to trace the paper |
 | V3 | strict accuracy of the delivered code, Wilson 95% CI |
 | V3 − V0 | mean paired difference (V3_i − c_i/n), bootstrap 95% CI, Wilcoxon signed-rank p |
 | iter 1 → final | exact McNemar on the pipeline's own first attempt vs. delivered code |
-| budget-matched | V3 vs filt@k and pass@k at k = ⌊k̄⌋, ⌈k̄⌉, k̄ = mean generations per problem |
+| budget-matched | V3 vs filt@k and pass@k at k = ⌊k̄⌋, ⌈k̄⌉, k̄ = mean generations per problem; `filt@k_wilcoxon_p` = paired Wilcoxon of V3_i − filt@k_i (zero differences dropped) |
 | Y vs P | exact McNemar on delivered code |
 | `rows` (results.json) | per design, question_id → delivered code passes all hidden tests |
 | `--langfuse` | uploads `hidden_pass` / `hidden_pass_first` scores to the runs' Langfuse traces (`docs/codegen-models.md`) |
@@ -526,7 +527,7 @@ Cost is summed from the ledger by run id; baseline and pipeline entries are told
 | cost | USD and calls per phase (baseline file stem / run ids in the ledger) |
 | V0 per sample (`V0.<diff>.per_sample`) | pass@1 of each single V0 sample — the spread a one-sample run can show (noise floor; paper: `\aVoMin`–`\aVoMax`) |
 | Δ↑/Δ↓ (macros `\a<Y|P>Up/Down`, `\e<TAG>Up/Down`) | fixed / broken problems vs. the run's own first attempt (McNemar b, c) in % of problems — the metric of CTRL (Xie et al., ICML 2025, Table 3) for the paper's literature table |
-| `static` (results.json, per design) | what Node 1 did: severity of every attempt; Severity-Gate stops by reason (`cc` = CC > `cc_hard_limit`, `import`, `bandit`) and difficulty; `stops_hidden_correct` = stopped codes re-run on all tests with `sandbox.lcb_eval._fallback_evaluate` (10 s, early stop; not cached; the delivered result of such a problem stays a failure); public-passing attempts under the rubric threshold (`thresholds.node3`); judge REJECTs of public-passing code whose `verdict_reason` names a static tool/metric and how many of those were hidden-correct; judge feedback naming one. "Names a static metric" is a keyword scan (`_STATIC`: cyclomatic, maintainab…, Halstead, Bandit, mypy, ruff, static analy…, CC, MI; time complexity is not static). Macros: `\aStops`, `\aStopsCC`, `\aStopsOk` (Y + P), `\aYStatRej`, `\aYStatRejOk`, `\a<Y|P>StatFb` (%), `\e<TAG>Stops/StopsOk/StatRej/StatFb`. Results: `docs/main-results.md` §12 |
+| `static` (results.json, per design) | what Node 1 did: severity of every attempt; Severity-Gate stops by reason (`cc` = CC > `cc_hard_limit`, `import`, `bandit`) and difficulty; `stops_import_modules` = the non-whitelisted modules behind `import` stops; `stops_hidden_correct` = stopped codes re-run on all tests with `sandbox.lcb_eval._fallback_evaluate` (10 s, early stop; not cached; the delivered result of such a problem stays a failure); public-passing attempts under the rubric threshold (`thresholds.node3`); judge REJECTs of public-passing code whose `verdict_reason` names a static tool/metric and how many of those were hidden-correct; judge feedback naming one. "Names a static metric" is a keyword scan (`_STATIC`: cyclomatic, maintainab…, Halstead, Bandit, mypy, ruff, static analy…, CC, MI; time complexity is not static). Macros: `\aStops`, `\aStopsCC`, `\aStopsOk` (Y + P), `\aYStatRej`, `\aYStatRejOk`, `\a<Y|P>StatFb` (%), `\e<TAG>Stops/StopsOk/StatRej/StatFb`. Results: `docs/main-results.md` §12 |
 
 ```bash
 python -m benchmark.openrouter_results \

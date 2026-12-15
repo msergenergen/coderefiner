@@ -35,7 +35,7 @@ Gerekçe ve ezber riski: `docs/dataset.md` §10. Protokol: `docs/ablation.md` §
 | | Hipotez | Ölçüm | Durum |
 |---|---|---|---|
 | H1 | V3 pass@1 > V0 pass@1 | V3 − V0, bootstrap GA, Wilcoxon; ilk iterasyon → nihai McNemar | Ana: Y +2,5 (p = 0,175), P +5,9 (p = 0,015); arıtım her koşuda 5–6 düzeltme, 0 bozulma (`main-results.md`). Ek düzen: Y +10,0, P +22,0 |
-| H2 | Kazanç eşit bütçede de korunur | V3 vs filt@k̄ (açık testle seçim) ve pass@k̄ (üst sınır) | Ana: desteklenmedi — filt@2/3 %38,7; Y %36,7, P %40,0 |
+| H2 | Kazanç eşit bütçede de korunur | V3 vs filt@k̄ (açık testle seçim) ve pass@k̄ (üst sınır) | Ana: desteklenmedi — filt@2 %36,1, filt@3 %37,0 (sıralama ortalaması; bildiride ilk k örnekle %38,7); Y %36,7, P %40,0, fark anlamlı değil |
 | H3 | Yargıç kararı (Y), puan eşiğine (P) göre daha isabetli kabul verir | Kabul isabeti (gizli testlere göre), Y vs P McNemar | Ana: desteklenmedi — kabul isabeti %57,9 vs %61,9; Y vs P 3/8 (p = 0,23). Ek düzen: %92,9 vs %84,4 (anlamlı değil) |
 | H4 | Kazanç zorluk düzeyine göre değişir (kolayda tavan, zorda taban etkisi) | Zorluk kırılımı | Ana: kazanç kolay/ortada, zor %7,5 → %8–11. Ek düzende zor problemde kazanç yok |
 | H5 | Yargıç kod yazmadan, sözlü geri bildirimle iyileştirir | Geri bildirimde kod parçası sayımı | Ana: 0/376 (Y), 0/346 (P). Ek düzende Y 7/97, P 9/109 |

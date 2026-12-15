@@ -139,7 +139,31 @@ def test_pass_at_k_and_filtered_summary():
     ]
     out = summarise(recs, n=2)["all"]
     assert out["pass@1"] == 50.0 and out["pass@2"] == 100.0
-    assert out["filt@2"] == 0.0     # first public-passing sample is submitted
+    # both pass the public tests: the first in a random order is either one
+    assert out["filt@1"] == out["pass@1"] and out["filt@2"] == 50.0
+
+
+def test_filt_at_k_equals_mean_over_all_orders():
+    import itertools
+    import random
+    from benchmark.sample_baseline import filt_at_k, pass_at_k
+
+    def first_k(rs, k):
+        pick = next((r for r in rs[:k] if r["public"] >= 1.0), rs[k - 1])
+        return float(pick["hidden"] >= 1.0)
+
+    rng = random.Random(0)
+    for _ in range(200):
+        n = rng.randint(1, 5)
+        rs = [{"public": rng.choice([0.0, 0.5, 1.0]), "hidden": rng.choice([0.0, 1.0])}
+              for _ in range(n)]
+        c = sum(r["hidden"] >= 1.0 for r in rs)
+        for k in range(1, n + 1):
+            orders = list(itertools.permutations(rs))
+            brute = sum(first_k(list(o), k) for o in orders) / len(orders)
+            assert filt_at_k(rs, k) == pytest.approx(brute)
+            assert filt_at_k(rs, k) <= pass_at_k(n, c, k) + 1e-12
+        assert filt_at_k(rs, 1) == pytest.approx(c / n)
 
 
 def test_feedback_code_leak_detection():
@@ -163,10 +187,17 @@ def test_baseline_metrics_and_budget_match():
             "q2": [s("q2", 0, 1.0, 0.0), s("q2", 1, 1.0, 1.0)]}
     v0 = baseline_metrics(base, ["q1", "q2"], n=2)
     assert v0["all"]["pass@1"] == 0.5 and v0["all"]["pass@2"] == 1.0
-    assert v0["all"]["filt@2"] == 0.5   # q1 picks sample 1 (correct), q2 picks sample 0 (wrong)
+    # order-averaged: q1 always ends on its correct public-passing sample (1.0); q2 has two
+    # public-passing samples, one correct (0.5)
+    assert v0["all"]["filt@1"] == 0.5 and v0["all"]["filt@2"] == 0.75
+    # drawing order (trace of the paper): q1 picks sample 1 (correct), q2 sample 0 (wrong)
+    assert v0["all"]["filt_first@1"] == 0.0 and v0["all"]["filt_first@2"] == 0.5
     assert v0["all"]["per_sample"] == [0.0, 1.0]   # each single sample's pass@1
     bm = budget_matched({"all": {"mean_generations": 1.5, "v3": 1.0}}, v0, n=2)
-    assert bm["filt@1"] == 0.0 and bm["filt@2"] == 0.5 and bm["pass@2"] == 1.0
+    assert bm["filt@1"] == 0.5 and bm["filt@2"] == 0.75 and bm["pass@2"] == 1.0
+    res = {"rows": [{"qid": "q1", "v3": True}, {"qid": "q2", "v3": True}]}
+    bm = budget_matched({"all": {"mean_generations": 1.5, "v3": 1.0}}, v0, n=2, res=res, base=base)
+    assert 0.0 < bm["filt@1_wilcoxon_p"] <= 1.0 and 0.0 < bm["filt@2_wilcoxon_p"] <= 1.0
 
 
 def test_bare_stream_apierror_is_retried_but_bad_request_is_not(paid):
@@ -254,6 +285,7 @@ def test_static_evidence_counts_gate_stops_and_static_reasons():
     s = static_evidence(probs, stopped_pass=lambda x: 1.0 if x["node1"]["cc"] > 20 else 0.0)
     assert s["attempts"] == 6 and s["severity"] == {"HIGH": 2, "OK": 4}
     assert s["stops"] == 2 and s["stops_by_reason"] == {"cc": 1, "import": 1}
+    assert s["stops_import_modules"] == {"numpy": 1}
     assert s["stops_by_difficulty"] == {"hard": 1, "medium": 1} and s["stops_hidden_correct"] == 1
     assert s["public_passing"] == 3 and s["public_below_threshold"] == 1
     assert s["public_rejected"] == 2 and s["public_rejected_static"] == 1   # time complexity is not static

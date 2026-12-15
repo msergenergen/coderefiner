@@ -13,9 +13,12 @@ the same local evaluator for baseline samples and pipeline code.
 
 Reported
   V0 pass@1 (mean c/n), pass@k and filt@k for k=1..n           (sample_baseline)
+     filt@k is averaged over every order of the n samples (filt_at_k); filt_first@k,
+     the first k samples in drawing order, is kept only to trace the ELECO 2026 paper
   V3 strict accuracy of the delivered code, Wilson 95% CI       (per design)
   V3 − V0: mean paired difference, bootstrap 95% CI, Wilcoxon p
-  Budget-matched: V3 vs filt@k̄ / pass@k̄, k̄ = mean generations per problem
+  Budget-matched: V3 vs filt@k̄ / pass@k̄, k̄ = mean generations per problem;
+         paired Wilcoxon of V3 against the per-problem filt@k
   Y vs P: exact McNemar on delivered code
   Judge: rejections of public-passing code and whether hidden tests agree;
          code fragments in judge feedback (solution-leak check)
@@ -45,7 +48,7 @@ from scipy.stats import wilcoxon
 from benchmark.paper_results import (DIFFS, analyse, hidden_evaluate, lcb_meta,
                                      load_problems, mcnemar_p, num, pval_rel, strict, wilson)
 from benchmark.paper_results import pct as tr_pct
-from benchmark.sample_baseline import pass_at_k
+from benchmark.sample_baseline import filt_at_k, pass_at_k
 from config.pipeline import settings
 from config.thresholds import thresholds
 
@@ -100,12 +103,15 @@ def baseline_metrics(base: dict, qids: list, n: int) -> dict:
         cs = [sum(r["hidden"] >= 1.0 for r in base[q][:n]) for q in sel]
         for k in range(1, n + 1):
             m[f"pass@{k}"] = sum(pass_at_k(n, c, k) for c in cs) / len(sel)
-            filt = []
+            m[f"filt@{k}"] = sum(filt_at_k(base[q][:n], k) for q in sel) / len(sel)
+            # First k samples in drawing order: the ELECO 2026 paper's filt@k. It depends on that
+            # one order (DeepSeek-V3's sample 0 is its best: filt_first@1 > pass@1); trace only.
+            first = []
             for q in sel:
                 rs = base[q][:k]
-                first = next((r for r in rs if r["public"] >= 1.0), rs[-1])
-                filt.append(first["hidden"] >= 1.0)
-            m[f"filt@{k}"] = sum(filt) / len(sel)
+                pick = next((r for r in rs if r["public"] >= 1.0), rs[-1])
+                first.append(pick["hidden"] >= 1.0)
+            m[f"filt_first@{k}"] = sum(first) / len(sel)
         m["pass@1_ci"] = bootstrap_ci([c / n for c in cs])
         # pass@1 of each single sample: the spread of a one-sample run (noise floor)
         m["per_sample"] = [sum(base[q][s]["hidden"] >= 1.0 for q in sel) / len(sel) for s in range(n)]
@@ -135,14 +141,23 @@ def design_metrics(res: dict, base: dict, n: int) -> dict:
     return out
 
 
-def budget_matched(design: dict, v0: dict, n: int) -> dict:
-    """V3 against baseline selections that use about as many generations."""
+def budget_matched(design: dict, v0: dict, n: int, res: dict = None, base: dict = None) -> dict:
+    """V3 against baseline selections that use about as many generations.
+
+    With the per-problem results (res, base): paired Wilcoxon p of V3 against filt@k per problem,
+    as for V3 − V0 (zero differences dropped)."""
     kbar = design["all"]["mean_generations"]
     lo, hi = min(n, max(1, math.floor(kbar))), min(n, max(1, math.ceil(kbar)))
     a = v0["all"]
-    return {"k_bar": kbar, "v3": design["all"]["v3"],
-            f"filt@{lo}": a[f"filt@{lo}"], f"filt@{hi}": a[f"filt@{hi}"],
-            f"pass@{lo}": a[f"pass@{lo}"], f"pass@{hi}": a[f"pass@{hi}"]}
+    out = {"k_bar": kbar, "v3": design["all"]["v3"],
+           f"filt@{lo}": a[f"filt@{lo}"], f"filt@{hi}": a[f"filt@{hi}"],
+           f"pass@{lo}": a[f"pass@{lo}"], f"pass@{hi}": a[f"pass@{hi}"]}
+    if res is not None and base is not None:
+        for k in sorted({lo, hi}):
+            diffs = [r["v3"] - filt_at_k(base[r["qid"]][:n], k) for r in res["rows"]]
+            nz = [d for d in diffs if abs(d) > 1e-12]
+            out[f"filt@{k}_wilcoxon_p"] = wilcoxon(nz).pvalue if nz else 1.0
+    return out
 
 
 def judge_metrics(res: dict, problems: dict) -> dict:
@@ -167,6 +182,14 @@ def stop_reason(it: dict) -> str:
     return "bandit" if n1.get("bandit_high") else "other"
 
 
+_FORBIDDEN = re.compile(r"Forbidden import: `([^`]+)`")
+
+
+def forbidden_modules(it: dict) -> list:
+    """Modules outside the whitelist named in an attempt's Node-1 issues."""
+    return sorted({m for s in it["node1"].get("issues", []) for m in _FORBIDDEN.findall(s)})
+
+
 def stopped_hidden(meta: dict, timeout: int):
     """Hidden pass rate of a STOP_HIGH attempt's code. The delivered result of
     such a problem stays a failure; this only says what the gate cost."""
@@ -186,7 +209,7 @@ def stopped_hidden(meta: dict, timeout: int):
 
 def static_evidence(problems: dict, stopped_pass=None) -> dict:
     """What Node 1 did in one design's runs: severity of every attempt, Severity-Gate
-    stops by reason and difficulty (and, given stopped_pass(it) -> hidden pass rate,
+    stops by reason (and the modules behind import stops) and difficulty (and, given stopped_pass(it) -> hidden pass rate,
     how many stopped codes were correct; None without stopped_pass or tests),
     public-passing attempts under the rubric
     threshold, judge REJECTs of public-passing code whose reason names a static
@@ -205,6 +228,8 @@ def static_evidence(problems: dict, stopped_pass=None) -> dict:
         "severity": count([it["node1"]["severity"] for it in its]),
         "stops": len(stops),
         "stops_by_reason": count([stop_reason(it) for it in stops]),
+        "stops_import_modules": count([m for it in stops if stop_reason(it) == "import"
+                                       for m in forbidden_modules(it)]),
         "stops_by_difficulty": count([it["difficulty"] for it in stops]),
         "stops_hidden_correct": (None if None in passed else sum(p == 1.0 for p in passed)),
         "public_passing": len(pub),
@@ -448,8 +473,8 @@ def process_table(rep: dict) -> str:
 def plot_budget(rep: dict, path: str, extra: list = ()) -> None:
     """Accuracy against the generation budget k: the pipeline's delivered code
     after at most k iterations (Y, P) next to resampling the V0 samples with
-    the same k (filt@k: first public-passing sample; pass@k: any correct
-    sample, an upper bound that needs the hidden tests)."""
+    the same k (filt@k: first public-passing sample, averaged over sample orders;
+    pass@k: any correct sample, an upper bound that needs the hidden tests)."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -623,7 +648,7 @@ def main():
         rep[name] = design_metrics(res, base, args.n)
         rep[name]["curve"] = res["curve"]
         rep[name]["all"]["first_stop"] = sum(r["n_iter"] == 1 for r in res["rows"]) / len(res["rows"])
-        rep["budget"][name] = budget_matched(rep[name], rep["V0"], args.n)
+        rep["budget"][name] = budget_matched(rep[name], rep["V0"], args.n, res, base)
         rep["judge"][name] = judge_metrics(res, probs)
     rep["rows"] = {name: {r["qid"]: r["v3"] for r in res["rows"]} for name, res in analysed.items()}
     if args.compare:

@@ -10,8 +10,10 @@ local LCB-compatible evaluator the paper results use.
 Metrics (docs/ablation.md §7):
   pass@1  — mean over problems of c/n (unbiased estimator, Chen et al. 2021)
   pass@k  — unbiased estimator 1 - C(n-c, k)/C(n, k)   (oracle upper bound)
-  filt@k  — first of the first k samples that passes the public tests is
-            submitted (else the k-th); realistic, no hidden-test access
+  filt@k  — of k samples, the first that passes the public tests is
+            submitted (else the k-th); realistic, no hidden-test access.
+            Averaged over every order of the n samples (filt_at_k), like
+            pass@k, so filt@1 == pass@1 and filt@k <= pass@k
 
 Usage:
   python -m benchmark.sample_baseline --n 5 [--workers 8] [--resume FILE]
@@ -96,6 +98,32 @@ def pass_at_k(n: int, c: int, k: int) -> float:
     return 1.0 - comb(n - c, k) / comb(n, k)
 
 
+def filt_at_k(samples: list, k: int) -> float:
+    """Expected filt@k of one problem over a uniformly random order of its n samples.
+
+    Of k samples, the first that passes all public tests is submitted, the k-th if none does.
+    Taking the first k samples in the order they were drawn makes the value depend on that one
+    order (a lucky first sample lifts every k); averaging over all n! orders removes this, as
+    the unbiased pass@k estimator does, so filt@1 == pass@1 and filt@k <= pass@k for every k.
+    Exact closed form: with p public-passing samples (a of them correct on the hidden tests)
+    and q = n - p failing ones (c correct), the first public-passing sample of a random order
+    lies among the first k with probability 1 - C(q, k)/C(n, k) and is then uniform over the p;
+    otherwise the k-th sample is uniform over the q failing ones.
+    """
+    n = len(samples)
+    if not 1 <= k <= n:
+        raise ValueError(f"k={k} outside 1..{n}")
+    passing = [s for s in samples if s["public"] >= 1.0]
+    failing = [s for s in samples if s["public"] < 1.0]
+    none_in_k = comb(len(failing), k) / comb(n, k)
+    expected = 0.0
+    if passing:
+        expected += (1.0 - none_in_k) * sum(s["hidden"] >= 1.0 for s in passing) / len(passing)
+    if failing:
+        expected += none_in_k * sum(s["hidden"] >= 1.0 for s in failing) / len(failing)
+    return expected
+
+
 def summarise(records: list, n: int) -> dict:
     by_q = defaultdict(list)
     for r in records:
@@ -110,8 +138,7 @@ def summarise(records: list, n: int) -> dict:
             # pass@1 comes from the loop (pass_at_k(n, c, 1) == c / n)
             for k in range(1, n + 1):
                 out[group][f"pass@{k}"].append(pass_at_k(n, c, k))
-                first = next((r for r in rs[:k] if r["public"] >= 1.0), rs[k - 1])
-                out[group][f"filt@{k}"].append(float(first["hidden"] >= 1.0))
+                out[group][f"filt@{k}"].append(filt_at_k(rs, k))
     return {g: {m: round(100 * sum(v) / len(v), 1) for m, v in d.items()} | {"n_problems": len(d["pass@1"])}
             for g, d in out.items()}
 
