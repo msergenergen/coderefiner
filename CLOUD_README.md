@@ -32,7 +32,9 @@ değerlendirme yerelde kalır. Deney ayarları `config/openrouter.env` dosyasın
 2. **Duman testi** (hat, 2 problem, birkaç sent): `scripts/run_openrouter.sh smoke`
 3. **Pilot taban çizgisi** (20 problem × 5 örnek; taban etkisi denetimi):
    `scripts/run_openrouter.sh pilot 20`
-4. **Tam taban çizgisi** (150 × 5): `scripts/run_openrouter.sh baseline`
+4. **Tam taban çizgisi** (150 × 5): `scripts/run_openrouter.sh baseline`; problem başına örnek sayısı
+   `N_SAMPLES=k` ile, üretici `OPENROUTER_CODEGEN_MODEL`/`OPENROUTER_CODEGEN_PROVIDER` ile değiştirilir
+   (ör. yargıç modelinin tek başına doğruluğu), `LOG_TAG=_x` ayrı günlük adı verir.
 5. **Hat** (150 problem × Y ve P tasarımı, tasarım başına 4 süreç):
    ```bash
    scripts/run_openrouter.sh run

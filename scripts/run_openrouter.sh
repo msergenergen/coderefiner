@@ -3,7 +3,8 @@
 #
 #   scripts/run_openrouter.sh smoke              # pipeline on 2 problems (foreground)
 #   scripts/run_openrouter.sh pilot [N]          # baseline, first N problems × 5 samples (default 20)
-#   scripts/run_openrouter.sh baseline [N]       # baseline, N problems × 5 samples (default all)
+#   scripts/run_openrouter.sh baseline [N]       # baseline, N problems × 5 samples (default all;
+#                                                # N_SAMPLES=k for k samples per problem)
 #   scripts/run_openrouter.sh run [N] [SHARDS]   # pipeline, N problems × {verdict, rubric},
 #                                                # SHARDS processes per design (default all, 4)
 #   scripts/run_openrouter.sh status             # progress + spend
@@ -56,8 +57,8 @@ case "${1:-}" in
     ;;
   pilot|baseline)
     N=${2:-$([ "$1" = pilot ] && echo 20 || echo 0)}
-    MAX_PROBLEMS=$N "$PY" -m benchmark.sample_baseline --n 5 ${RESUME:+--resume "$RESUME"} \
-      2>&1 | tee "$LOGDIR/${1}_n${N}.log"
+    MAX_PROBLEMS=$N "$PY" -m benchmark.sample_baseline --n "${N_SAMPLES:-5}" ${RESUME:+--resume "$RESUME"} \
+      2>&1 | tee "$LOGDIR/${1}${LOG_TAG:-}_n${N}.log"
     spend
     ;;
   run)

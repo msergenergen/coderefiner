@@ -247,5 +247,6 @@ kullanılmıyor.
 - The key lives only in `.env.openrouter`; never paste it into chats or commit it
 - `scripts/run_openrouter.sh status` shows spend against `API_BUDGET_USD`
 - `LOG_TAG=_x scripts/run_openrouter.sh run` gives new runs distinct log names while older runs are still writing theirs
+- `N_SAMPLES=k scripts/run_openrouter.sh baseline` draws k samples per problem instead of 5 (with `OPENROUTER_CODEGEN_MODEL`/`_PROVIDER`, e.g. a judge model's standalone accuracy)
 - `scripts/run_openrouter.sh judge-replay MODEL PROVIDER NAME --run-ids …` re-judges the recorded public-passing attempts with another judge, without generating code (`docs/analysis.md` §11)
 - Optional Langfuse tracing: add `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` (and `LANGFUSE_BASE_URL`) to `.env.openrouter`; check with `scripts/run_openrouter.sh langfuse-check` (`langfuse` is in `requirements.txt`)
