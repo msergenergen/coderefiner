@@ -25,6 +25,7 @@ OpenRouter main experiment and the gpt-oss-120b judge runs. Paper sources: `~/De
 |---|---|---|---|---|
 | **Main (contamination-free)** | DeepSeek-V3 (2024-12, DeepInfra fp4) | Qwen2.5-72B-Instruct (2024-09, Novita bf16) | LCB v6 2025-01..2025-04, seed-42 sample of 150 (of 182) | OpenRouter |
 | Judge effect (2026-10-03, Y only) | DeepSeek-V3 / Llama-3.1-8B (2024-07, DeepInfra fp8) | gpt-oss-120b (2025-08, DeepInfra) | same 150 | OpenRouter |
+| Judge model alone (2026-12-16, thesis only) | gpt-oss-120b (1 sample/problem, max 32768 tokens) | none | same 150 | OpenRouter |
 | Secondary (local, not in the paper) | Qwen3.5-9B (2026-02) | same model | seeded LCB sample of 150, first 50 reported | Mac mini M4, llama.cpp |
 
 - All models are open-weight (DeepSeek Model License, Qwen License, Apache-2.0 for Qwen3.5); state this in the paper.
@@ -116,7 +117,7 @@ project/
 │   ├── local_setup.sh         ← Local environment setup
 │   ├── cloud_setup.sh         ← Vast.ai cloud GPU setup
 │   └── export_release_logs.py ← public log archive release/…zip (strips LCB content; docs/memory-logging.md)
-├── tests/                     ← 21 test files + conftest.py (pytest -q: 302 passed, 1 skipped)
+├── tests/                     ← 21 test files + conftest.py (pytest -q: 303 passed, 1 skipped)
 ├── docs/                      ← see index below
 ├── judge_training/            ← future work: fine-tuned judge
 ├── release/ (git-ignored)     ← coderefiner-eleco2026-logs.zip (built by export_release_logs.py)
@@ -134,7 +135,7 @@ project/
 | `codegen-models.md`, `node1.md`, `node2.md`, `node3.md` | Components (chat client, judge verdict, no-code rule) |
 | `memory-logging.md` | Output files |
 | `ablation.md` (§7 main protocol), `analysis.md` | Experiment design and analysis |
-| `main-results.md` | Main-experiment results (2026-10-02): V0 vs Y/P, refinement gain, budget match, judge accuracy, ablation; §11 gpt-oss-120b judge runs (2026-10-03) |
+| `main-results.md` | Main-experiment results (2026-10-02): V0 vs Y/P, refinement gain, budget match, judge accuracy, ablation; §11 gpt-oss-120b judge runs (2026-10-03); §16 gpt-oss-120b alone as generator (2026-12-16) |
 | `testing.md` | Test suite |
 | `future-work.md`, `judge-model-training.md`, `sensitivity.md` | Plans |
 | `metrics.md` | Metric thresholds and rubric reference |

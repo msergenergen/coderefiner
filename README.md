@@ -36,6 +36,13 @@ over the same generator's single-sample baseline (TÖ; 5 independent samples per
   averaged over every order of the five samples (filt@2), gives 36.1% for DeepSeek-V3 (filt@3 37.0%).
   The ELECO 2026 paper took the first two samples in drawing order (38.7%); its first sample happens
   to be the best of the five, so that value exceeds pass@2 (36.5%) (`docs/analysis.md`).
+- **Judge model alone.** gpt-oss-120b used alone as the generator (no judge, no loop, one sample per
+  problem, output limit 32,768 tokens) solved 76.7% (95% CI 69.3–82.7%), above both gpt-oss-judged
+  pipelines (DeepSeek-V3: 50.0%, problems solved only by the pipeline / only by gpt-oss alone 2 / 42;
+  Llama-3.1-8B: 30.0%, 0 / 70; McNemar p < 0.001), for $0.11 over 150 problems. The judge passes on
+  only part of its own ability through feedback without code; here, using the stronger model directly
+  as the generator was more accurate and cheaper. gpt-oss-120b postdates the problems, so this value may
+  also be inflated by memorisation (`docs/main-results.md` §16).
 - **Contamination.** DeepSeek-V3 (2024-12) and Qwen2.5-72B (2024-09) were released before the
   problems (LCB's post-cutoff protocol). gpt-oss-120b was released in 2025-08, after the problems,
   so memorisation cannot be ruled out for the two gpt-oss runs; they complement the main

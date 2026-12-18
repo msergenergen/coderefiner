@@ -255,7 +255,8 @@ def cost(ledger: str, groups: dict) -> dict:
                 # 2026-10-02); the "phase" tag tells them apart.
                 is_base = e.get("phase") == "baseline"
                 for name, ids in groups.items():
-                    if e.get("run_id") in ids and (name == "baseline") == is_base:
+                    sampled = name == "baseline" or name.startswith("standalone:")
+                    if e.get("run_id") in ids and sampled == is_base:
                         spend[name] += e.get("cost_usd", 0.0)
                         calls[name] += 1
     return {name: {"usd": round(spend[name], 4), "calls": calls[name]} for name in groups}
@@ -547,6 +548,35 @@ def compare_rows(rows: dict, other: dict) -> dict:
     return out
 
 
+def standalone_metrics(path: str, qids: list, rows: dict, base: dict, n: int) -> dict:
+    """Another model used alone as the generator (e.g. the judge model), one sample per problem
+    drawn with sample_baseline (first-iteration prompt, same evaluator).
+
+    pass@1 of sample 0 on the common problems, overall and per difficulty; paired McNemar against
+    each design's delivered code (b = only the design correct, c = only the standalone model
+    correct) and paired Wilcoxon against V0's per-problem pass@1 (the single-sample baseline)."""
+    alone = {q: rs[0] for q, rs in load_baseline(path).items() if rs and rs[0]["sample"] == 0}
+    sel_all = [q for q in qids if q in alone]
+    out = {"n_problems": len(sel_all), "missing": len(qids) - len(sel_all)}
+    for key, sel in [("all", sel_all)] + [(d, [q for q in sel_all if base[q][0]["difficulty"] == d])
+                                          for d, _ in DIFFS]:
+        if not sel:
+            continue
+        k = sum(alone[q]["hidden"] >= 1.0 for q in sel)
+        m = {"n_problems": len(sel), "pass@1": k / len(sel), "pass@1_ci": wilson(k, len(sel)),
+             "public_pass": sum(alone[q]["public"] >= 1.0 for q in sel) / len(sel)}
+        diffs = [(alone[q]["hidden"] >= 1.0) - sum(r["hidden"] >= 1.0 for r in base[q][:n]) / n for q in sel]
+        nz = [d for d in diffs if abs(d) > 1e-12]
+        m["vs_V0"] = {"delta": sum(diffs) / len(sel), "wilcoxon_p": wilcoxon(nz).pvalue if nz else 1.0}
+        for name, cur in rows.items():
+            common = [q for q in sel if q in cur]
+            b, c, p = mcnemar_p([(alone[q]["hidden"] >= 1.0, bool(cur[q])) for q in common])
+            m[f"vs_{name}"] = {"n": len(common), "design": sum(bool(cur[q]) for q in common) / len(common),
+                               "b": b, "c": c, "p": p}
+        out[key] = m
+    return out
+
+
 def pct(x: float) -> str:
     return f"{100 * x:.1f}%"
 
@@ -579,6 +609,16 @@ def write_report(rep: dict, path: str) -> None:
         L.append(f"\n**{name}, karşılaştırılan analize göre** (n = {c['n']}): {pct(c['this'])} vs "
                  f"{pct(c['other'])}; yalnız bu koşuda doğru / yalnız ötekinde doğru = "
                  f"{c['b']}/{c['c']}, McNemar p = {c['p']:.3g}")
+    for label, s in rep.get("standalone", {}).items():
+        a = s["all"]
+        L.append(f"\n**{label} tek başına üretici** (tek örnek, n = {a['n_problems']}, eksik {s['missing']}): "
+                 f"pass@1 {pct(a['pass@1'])} (%95 GA {pct(a['pass@1_ci'][0])} … {pct(a['pass@1_ci'][1])}); "
+                 + "; ".join(f"{d} {pct(s[d]['pass@1'])}" for d, _ in DIFFS if d in s)
+                 + f"; V0'a göre {100 * a['vs_V0']['delta']:+.1f} puan (Wilcoxon p = {a['vs_V0']['wilcoxon_p']:.3g})")
+        for name in rep.get("rows", {}):
+            c = a[f"vs_{name}"]
+            L.append(f"  - {name} teslim edilen kod {pct(c['design'])}: yalnız tasarım doğru / yalnız {label} doğru = "
+                     f"{c['b']}/{c['c']}, McNemar p = {c['p']:.3g}")
     if "per_sample" in v0["all"]:
         L.append(f"\n**V0 tek örnekler:** pass@1 = {', '.join(pct(x) for x in v0['all']['per_sample'])}")
     for d, s in rep.get("static", {}).items():
@@ -614,6 +654,9 @@ def main():
                     "table (cizelge-yargic.tex) and \\e<TAG>… macros; TAG letters only")
     ap.add_argument("--compare", help="results.json of another analysis (e.g. an ablation): "
                     "paired McNemar per design on the delivered code")
+    ap.add_argument("--standalone", nargs=2, action="append", default=[], metavar=("LABEL", "JSONL"),
+                    help="single-sample baseline of another model used alone as the generator "
+                    "(e.g. the judge model): pass@1, paired against V0 and each design")
     args = ap.parse_args()
 
     base = {q: rs for q, rs in load_baseline(args.baseline).items() if len(rs) >= args.n}
@@ -657,9 +700,13 @@ def main():
         rp = {r["qid"]: r for r in analysed["P"]["rows"]}
         b, c, p = mcnemar_p([(rp[r["qid"]]["v3"], r["v3"]) for r in analysed["Y"]["rows"]])
         rep["Y_vs_P"] = {"b": b, "c": c, "p": p}
+    if args.standalone:
+        rep["standalone"] = {label: standalone_metrics(path, qids, rep["rows"], base, args.n)
+                             for label, path in args.standalone}
     rep["cost"] = cost(args.ledger, {
         "baseline": {os.path.basename(args.baseline).split(".")[0]},   # also *.regraded.jsonl
-        "Y": set(args.y_run_ids), "P": set(args.p_run_ids)})
+        "Y": set(args.y_run_ids), "P": set(args.p_run_ids),
+        **{f"standalone:{label}": {os.path.basename(path).split(".")[0]} for label, path in args.standalone}})
 
     os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, "results.json"), "w") as f:

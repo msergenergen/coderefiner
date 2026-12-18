@@ -249,6 +249,32 @@ def test_cost_separates_baseline_and_pipeline_with_same_run_id(tmp_path):
         {"run_id": "r2", "cost_usd": 4.0}]))
     out = cost(str(led), {"baseline": {"r1"}, "Y": {"r1", "r2"}})
     assert out["baseline"]["usd"] == 1.0 and out["Y"]["usd"] == 6.0
+    # a standalone model's samples are baseline-phase calls too
+    out = cost(str(led), {"standalone:G": {"r1"}, "Y": {"r1", "r2"}})
+    assert out["standalone:G"]["usd"] == 1.0
+
+
+def test_standalone_model_is_paired_with_v0_and_designs(tmp_path):
+    import json
+    from benchmark.openrouter_results import standalone_metrics
+    def s(q, k, pub, hid, d="easy"):
+        return {"question_id": q, "sample": k, "public": pub, "hidden": hid, "difficulty": d}
+    base = {"q1": [s("q1", 0, 0.0, 0.0), s("q1", 1, 1.0, 1.0)],
+            "q2": [s("q2", 0, 1.0, 0.0), s("q2", 1, 0.0, 0.0)],
+            "q3": [s("q3", 0, 1.0, 1.0, "hard"), s("q3", 1, 1.0, 1.0, "hard")]}
+    alone = tmp_path / "alone.jsonl"
+    alone.write_text("\n".join(json.dumps(r) for r in [
+        s("q1", 0, 1.0, 0.0), s("q2", 0, 1.0, 1.0), s("q3", 0, 0.0, 0.0, "hard")]))
+    rows = {"Y": {"q1": True, "q2": False, "q3": True}}
+    out = standalone_metrics(str(alone), ["q1", "q2", "q3", "q4"], rows, base, n=2)
+    a = out["all"]
+    assert out["missing"] == 1 and a["n_problems"] == 3
+    assert a["pass@1"] == 1 / 3 and a["public_pass"] == 2 / 3
+    # V0 pass@1 per problem: 0.5, 0, 1 → differences −0.5, +1, −1
+    assert abs(a["vs_V0"]["delta"] + 0.5 / 3) < 1e-12
+    # b = only the design correct (q1, q3), c = only the standalone model correct (q2)
+    assert a["vs_Y"]["b"] == 2 and a["vs_Y"]["c"] == 1 and a["vs_Y"]["design"] == 2 / 3
+    assert out["easy"]["pass@1"] == 0.5 and out["hard"]["pass@1"] == 0.0
 
 
 

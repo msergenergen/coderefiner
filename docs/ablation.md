@@ -488,7 +488,8 @@ sağlayıcılarla yapılır; aynı ağırlıklar yerelde/kiralık GPU'da çalı�
   `sample_baseline.filt_at_k`), (ii) pass@k̄ (k̄ = hattın ortalama üretim
   sayısı; gizli testle seçtiği için üst sınır).
 - **Maliyet:** çözülen problem başına token ve $ (`outputs/api_usage.jsonl`).
-- **Kontroller:** yargıç modelinin tek başına pass@1'i; yargıç yönergelerinde kod parçası
+- **Kontroller:** yargıç modelinin tek başına pass@1'i (gpt-oss-120b, 150 × 1 örnek, 2026-12-16:
+  `docs/main-results.md` §16; Qwen2.5-72B ölçülmedi); yargıç yönergelerinde kod parçası
   sayımı (çözüm sızıntısı denetimi); zorluk düzeyine göre ayrı raporlama.
 
 ### Komutlar

@@ -3,7 +3,8 @@
 > Protokol: `docs/ablation.md` §7. Araç: `benchmark/openrouter_results.py` (`docs/analysis.md` §10).
 > Ham çıktılar: `outputs/openrouter/analysis_B_main/` (ana), `outputs/openrouter/analysis_A_feedback_only/`
 > (ablasyon), `outputs/openrouter/judge_replay/` (yargıç tekrarı, §10), `analysis_C_gptoss_judge/` ve `analysis_D_llama8b_gptoss/` (gpt-oss yargıçlı tam
-> koşular, §11). Harcama: 3,35 $ / 5 $ (deneme ve problar dahil); yargıç tekrarıyla 3,61 $; §11 koşularıyla 4,41 $.
+> koşular, §11). Harcama: 3,35 $ / 5 $ (deneme ve problar dahil); yargıç tekrarıyla 3,61 $; §11 koşularıyla 4,41 $;
+> §16'daki tek başına gpt-oss-120b ölçümüyle 4,52 $.
 
 ## 1. Düzen
 
@@ -406,3 +407,43 @@ Doğruluk yerel değerlendiriciden, hata türü resmî aracın ilk başarısız 
   yalnız TÖ örneklerinin çözdüğü problem 0.
 - **Süre** (iterasyon kayıtlarından, problem başına toplam): Y 85 s, P 80 s, C 136 s, D 147 s.
   Deneme başına yargıç süresi Qwen 21 s, gpt-oss 31 s (C).
+
+## 16. Yargıç modelinin tek başına doğruluğu: gpt-oss-120b üretici (2026-12-16)
+
+Hakem gözüyle değerlendirmedeki 2. madde ("gpt-oss-120b yargıçlı kazancın ne kadarı yargıcın kendi
+problem çözme gücünden geliyor?") için gpt-oss-120b, yargıçsız ve döngüsüz olarak TÖ düzeninde üretici
+olarak çalıştırıldı (`benchmark/sample_baseline.py`, ilk iterasyon istemi, aynı yerel değerlendirici).
+
+- **Düzen.** 150 problem × 1 örnek (bütçe), DeepInfra bf16, T 1,0, top-p 1,0, akıl yürütme `medium`
+  (yargıç koşularıyla aynı). Çıktı sınırı yalnız bu koşuda `CODEGEN_MAX_TOKENS=32768`: akıl yürütme
+  simgeleri sınıra sayılıyor ve 3 problemlik deneme koşusunda (`run_20261216_072843`, 8192 simge) bir
+  yanıt kod yazılmadan kesildi (`finish_reason=length`). 32768 ile 150 yanıtın hepsi `stop`; en uzun
+  23.494, ortanca 2.706 çıktı simgesi. Koşu: `run_20261216_073148`, 0,1107 $ (150 çağrı).
+- **Sonuç.** pass@1 %76,7 (%95 Wilson GA 69,3–82,7; açık testleri geçme %88,0). Kolay %100,0
+  (40/40), orta %81,6, zor %61,1.
+
+  | Karşılaştırma | Hat | Tek başına gpt-oss | yalnız hat / yalnız gpt-oss | McNemar p |
+  |---|---|---|---|---|
+  | C (DeepSeek-V3 + gpt-oss yargıç), tümü | %50,0 | %76,7 | 2 / 42 | 1,1e-10 |
+  | C, kolay / orta / zor | %97,5 / %57,9 / %19,4 | %100 / %81,6 / %61,1 | 0/1, 1/10, 1/31 | 1, 0,012, 1,5e-8 |
+  | D (Llama-3.1-8B + gpt-oss yargıç), tümü | %30,0 | %76,7 | 0 / 70 | 1,7e-21 |
+
+  DeepSeek-V3 TÖ'süne göre +42,5 puan (Wilcoxon p = 6,7e-15); Llama-3.1-8B TÖ'süne göre +63,5 puan.
+- **Yorum.** Güçlü yargıç üreticiyi belirgin biçimde iyileştirdi (C +15,9, D +16,8 puan), ama kendi
+  çözebildiği düzeye taşıyamadı; kod yazmadan, sözlü geri bildirimle bilgisinin yalnızca bir kısmını
+  aktarabildi. Bu düzende aynı modeli doğrudan üretici yapmak hem daha doğru hem daha ucuzdu (0,11 $
+  / 150 problem; C hattı 0,50 $). Hattın kazancı aynı üreticinin TÖ'süne göredir. gpt-oss-120b'nin
+  üretici olduğu ve başka aileden güçlü bir yargıcın eklendiği düzen denenmedi.
+- **Ezber.** gpt-oss-120b problemlerden (2025-01..04) sonra yayımlandı (2025-08); %76,7 de ezberden
+  etkilenmiş olabilir ve bu pay ayrılamaz. Qwen2.5-72B'nin tek başına doğruluğu ölçülmedi.
+
+**Komut** (C ve D analizleri `--standalone` ile yeniden üretildi; diğer alanlar değişmedi):
+
+```bash
+OPENROUTER_CODEGEN_MODEL=openai/gpt-oss-120b OPENROUTER_CODEGEN_PROVIDER=deepinfra/bf16 \
+  CODEGEN_MAX_TOKENS=32768 N_SAMPLES=1 LOG_TAG=_gptoss_gen scripts/run_openrouter.sh baseline
+S=outputs/openrouter/results/baseline_samples/run_20261216_073148.jsonl
+# §11'deki C ve D komutlarına: --standalone gpt-oss $S
+```
+
+**Harcama.** Bu ölçümle toplam 4,52 $ / 5 $ (deneme koşusu 0,003 $ dahil).
